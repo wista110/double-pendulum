@@ -15,43 +15,38 @@ export class DoublePendulumApp extends LitElement {
       display: block;
       box-sizing: border-box;
       width: 100%;
-      max-width: 1200px;
+      max-width: 760px;
       margin: 0 auto;
-      padding: 1rem;
+      padding: 1rem 1rem 2rem;
       color: inherit;
     }
-    .layout {
-      display: grid;
-      grid-template-columns: 1fr 320px;
-      gap: 1rem;
-    }
+    .title { text-align: center; font-size: 2.2rem; margin: .2rem 0 1rem; color: #2bbde0; letter-spacing: .15em; font-weight: 800; }
     .canvas-wrap {
-      background: #111;
+      background: #1e1e1e;
       border-radius: 12px;
       border: 1px solid #333;
       position: relative;
-      aspect-ratio: 16 / 10;
+      width: 650px;
+      height: 650px;
+      margin: 0 auto;
       overflow: hidden;
+      box-shadow: 0 6px 20px rgba(0,0,0,.35) inset;
     }
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
+    canvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; left: 8px; bottom: 8px;
+      font-size: .75rem; line-height: 1.2; color: #69e6ff; text-shadow: 0 1px 0 rgba(0,0,0,.6);
+      pointer-events: none;
     }
-    .panel {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid #333;
-      border-radius: 12px;
-      padding: 1rem;
+    .buttons {
+      display: flex; gap: 1rem; justify-content: space-between; margin-top: 1rem;
     }
-    .row { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; }
-    .row + .row { margin-top: .75rem; }
-    input[type="range"] { width: 160px; }
-    .buttons { display: flex; gap: .5rem; margin-top: 1rem; }
-    button { padding: .5rem .8rem; border-radius: .5rem; border: 1px solid #444; background: #1a1a1a; color: inherit; cursor: pointer; }
-    button:hover { border-color: #646cff; }
-    .stats { font-size: .9rem; color: #aaa; margin-top: .5rem; }
-    @media (max-width: 900px){ .layout{ grid-template-columns: 1fr; } }
+    button {
+      flex: 1 1 0; padding: .6rem 0; border-radius: 12px; border: 0; background: #ecf3f7; color: #0c3a53; cursor: pointer;
+      box-shadow: 0 5px 12px rgba(0,0,0,.18), 0 2px 0 #cfdbe2 inset;
+      font-weight: 700;
+    }
+    button:hover { filter: brightness(1.03); }
   `
 
   private canvas?: HTMLCanvasElement
@@ -61,14 +56,14 @@ export class DoublePendulumApp extends LitElement {
 
   // simulation params
   @state() private length1 = 160
-  @state() private length2 = 160
+  @state() private length2 = 140
   @state() private mass1 = 10
   @state() private mass2 = 10
-  @state() private gravity = 1
-  @state() private damping = 0.0005
-  @state() private speedScale = 1
+  @state() private gravity = 1.2
+  @state() private damping = 0
+  @state() private speedScale = 20
 
-  @state() private running = false
+  @state() private running = true
   @state() private state: PendulumState = {
     theta1: Math.PI * 0.9,
     theta2: Math.PI * 0.3,
@@ -78,48 +73,23 @@ export class DoublePendulumApp extends LitElement {
 
   render() {
     return html`
-      <div class="layout">
-        <div class="canvas-wrap">
-          <canvas id="sim" @click=${this.toggle}></canvas>
+      <div class="title">二重振り子</div>
+      <div class="canvas-wrap">
+        <canvas id="sim" @click=${this.toggle}></canvas>
+        <div class="overlay">
+          <div>長さ１： ${this.length1.toFixed(0)}px</div>
+          <div>長さ２： ${this.length2.toFixed(0)}px</div>
+          <div>質量１： ${this.mass1.toFixed(0)}</div>
+          <div>質量２： ${this.mass2.toFixed(0)}</div>
+          <div>重力G： ${this.gravity.toFixed(2)}</div>
+          <div>減衰： ${this.damping.toFixed(2)}(固定)</div>
+          <div>速度倍率： ${this.speedScale.toFixed(2)}(固定)</div>
         </div>
-        <div class="panel">
-          <div class="row">
-            <label>長さ1: ${this.length1.toFixed(0)}px</label>
-            <input type="range" min="40" max="260" .value=${String(this.length1)} @input=${(e: Event)=> this.length1 = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>長さ2: ${this.length2.toFixed(0)}px</label>
-            <input type="range" min="40" max="260" .value=${String(this.length2)} @input=${(e: Event)=> this.length2 = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>質量1: ${this.mass1.toFixed(0)}</label>
-            <input type="range" min="1" max="30" .value=${String(this.mass1)} @input=${(e: Event)=> this.mass1 = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>質量2: ${this.mass2.toFixed(0)}</label>
-            <input type="range" min="1" max="30" .value=${String(this.mass2)} @input=${(e: Event)=> this.mass2 = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>重力 g: ${this.gravity.toFixed(2)}</label>
-            <input type="range" step="0.05" min="0.1" max="2" .value=${String(this.gravity)} @input=${(e: Event)=> this.gravity = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>減衰: ${this.damping.toFixed(4)}</label>
-            <input type="range" step="0.0001" min="0" max="0.005" .value=${String(this.damping)} @input=${(e: Event)=> this.damping = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="row">
-            <label>速度倍率: ${this.speedScale.toFixed(2)}x</label>
-            <input type="range" step="0.01" min="0.05" max="20" .value=${String(this.speedScale)} @input=${(e: Event)=> this.speedScale = Number((e.target as HTMLInputElement).value)}>
-          </div>
-          <div class="buttons">
-            <button @click=${this.toggle}>${this.running ? '停止' : '開始'}</button>
-            <button @click=${this.reset}>リセット</button>
-            <button @click=${this.clearTrail}>軌跡クリア</button>
-          </div>
-          <div class="stats">
-            θ1=${this.state.theta1.toFixed(2)} rad / θ2=${this.state.theta2.toFixed(2)} rad
-          </div>
-        </div>
+      </div>
+      <div class="buttons">
+        <button @click=${this.toggle}>${this.running ? '停止' : '開始'}</button>
+        <button @click=${this.reset}>リセット</button>
+        <button @click=${this.clearTrail}>軌跡クリア</button>
       </div>
     `
   }
@@ -128,7 +98,12 @@ export class DoublePendulumApp extends LitElement {
     this.canvas = this.renderRoot.querySelector('#sim') as HTMLCanvasElement
     this.resizeCanvas()
     window.addEventListener('resize', this.resizeCanvas)
+    // 初期パラメータをランダム確定し、自動再生
+    this.randomizeParams()
+    this.running = true
+    this.lastTimestamp = performance.now()
     this.draw(0)
+    this.animationHandle = requestAnimationFrame(this.loop)
   }
 
   disconnectedCallback(): void {
@@ -158,14 +133,40 @@ export class DoublePendulumApp extends LitElement {
   }
 
   private reset = () => {
+    this.randomizeParams()
     this.state = { theta1: Math.PI * 0.9, theta2: Math.PI * 0.3, omega1: 0, omega2: 0 }
     this.clearTrail()
+    if (!this.running) {
+      this.running = true
+      this.lastTimestamp = performance.now()
+      this.animationHandle = requestAnimationFrame(this.loop)
+    }
     this.draw(0)
   }
 
   private clearTrail = () => {
     this.trajectory = []
     this.draw(0)
+  }
+
+  private randomizeParams = () => {
+    // 長さ1: 100〜200px
+    const l1 = 100 + Math.random() * 100
+    // 長さ2: 300 - l1
+    const l2 = 300 - l1
+    // 質量1/2: 10〜30
+    const m1 = 10 + Math.random() * 20
+    const m2 = 10 + Math.random() * 20
+    // 重力: 1.00〜2.00
+    const g = 1 + Math.random()
+
+    this.length1 = Math.round(l1)
+    this.length2 = Math.round(l2)
+    this.mass1 = Math.round(m1)
+    this.mass2 = Math.round(m2)
+    this.gravity = Number(g.toFixed(2))
+    this.damping = 0
+    this.speedScale = 20
   }
 
   private loop = (t: number) => {
